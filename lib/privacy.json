@@ -1,0 +1,22 @@
+{
+  "updated": "28 November 2026",
+  "intro": "BolKarar helps you record work terms and payments. Use sample information while this prototype is being tested.",
+  "sections": [
+    {
+      "title": "Voice and AI",
+      "text": "When you allow voice input, your browser’s speech provider may process audio online. BolKarar does not record or store audio. Transcripts stay in the page until you use AI or save a draft. Device-only AI keeps inference on your device. If you allow cloud fallback, transcripts are sent to Google through Firebase AI Logic. Browser speech processing is separate from AI inference."
+    },
+    {
+      "title": "Saved information",
+      "text": "Sample records last only for the current page session. BolKarar creates an anonymous Firebase account for your browser. When you save, it stores self-reported contact phone numbers, account IDs, transcripts, reviewed terms, acceptance statements, confirmation methods, ledger entries and server timestamps in Firestore. It does not send SMS, verify phone numbers, or store audio. App Check with invisible reCAPTCHA Enterprise and Remote Config process technical information needed to operate and protect the service. BolKarar does not use advertising trackers."
+    },
+    {
+      "title": "Your choices",
+      "text": "You can type instead of speaking, leave cloud AI off and export your record. Access depends on the anonymous account saved in your browser. Clearing browser data, using private browsing or losing the device can permanently remove access; a phone number alone cannot recover it. Clearing browser data does not delete cloud records. Saved terms and entries cannot be edited or deleted in this prototype, and records have no automatic expiry. Use sample information until you are comfortable with these limitations."
+    },
+    {
+      "title": "Sharing",
+      "text": "The worker shares a private invitation link with the intended hirer. The link expires after seven days and can be claimed by one separate browser account that supplies the declared hirer phone number. The link and contact number are not proof of identity. Share the link privately: whoever claims it can read the transcripts, terms, contact numbers, confirmations and ledger. Exported records exclude the invitation secret. No invitation or reminder is sent automatically. Google’s handling of information is described in its Privacy Policy."
+    }
+  ]
+}

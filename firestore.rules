@@ -1,0 +1,108 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function participant(a) {
+      return signedIn() && (a.workerUid == request.auth.uid || a.hirerUid == request.auth.uid);
+    }
+    function bounded(s, max) { return s is string && s.size() <= max; }
+    function validTerms(t) {
+      return t is map && t.keys().hasAll(['work','dailyRate','days','hoursPerDay','paymentDate','location','questions'])
+        && t.keys().hasOnly(['work','dailyRate','days','hoursPerDay','paymentDate','location','questions'])
+        && bounded(t.work,200) && t.work.size() > 0
+        && t.dailyRate is number && t.dailyRate > 0 && t.dailyRate <= 100000
+        && t.days is int && t.days > 0 && t.days <= 365
+        && t.hoursPerDay is number && t.hoursPerDay > 0 && t.hoursPerDay <= 24
+        && t.paymentDate is string && t.paymentDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && bounded(t.location,200) && t.location.size() > 0 && t.questions == [];
+    }
+    function validAcceptance(a) {
+      return a is map && a.keys().hasAll(['uid','statement','method','acceptedAt'])
+        && a.keys().hasOnly(['uid','statement','method','acceptedAt'])
+        && a.uid == request.auth.uid && bounded(a.statement,500) && a.statement.size() >= 3
+        && a.method in ['voice','typed'] && a.acceptedAt == request.time;
+    }
+    match /bolkararAgreements/{agreementId} {
+      function invite() { return get(/databases/$(database)/documents/bolkararInvitations/$(resource.data.invitationToken)).data; }
+      function inviteAfter() { return getAfter(/databases/$(database)/documents/bolkararInvitations/$(resource.data.invitationToken)).data; }
+      allow read: if participant(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['terms','workerWords','hirerWords','source','createdAt','workerUid','workerPhone','hirerPhone','hirerUid','invitationToken','workerConfirmation','hirerConfirmation'])
+        && request.resource.data.keys().hasOnly(['terms','workerWords','hirerWords','source','createdAt','workerUid','workerPhone','hirerPhone','hirerUid','invitationToken','workerConfirmation','hirerConfirmation'])
+        && validTerms(request.resource.data.terms)
+        && bounded(request.resource.data.workerWords,4000) && request.resource.data.workerWords.size() > 0
+        && bounded(request.resource.data.hirerWords,4000) && bounded(request.resource.data.source,100)
+        && request.resource.data.workerUid == request.auth.uid
+        && request.resource.data.workerPhone is string
+        && request.resource.data.workerPhone.matches('^[+][1-9][0-9]{7,14}$')
+        && request.resource.data.hirerUid == ''
+        && request.resource.data.invitationToken is string && request.resource.data.invitationToken.matches('^[a-f0-9]{64}$')
+        && getAfter(/databases/$(database)/documents/bolkararInvitations/$(request.resource.data.invitationToken)).data.agreementId == agreementId
+        && request.resource.data.hirerPhone is string
+        && request.resource.data.hirerPhone.matches('^[+][1-9][0-9]{7,14}$')
+        && request.resource.data.hirerPhone != request.resource.data.workerPhone
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.workerConfirmation == null && request.resource.data.hirerConfirmation == null;
+      allow update: if participant(resource.data) && (
+        (request.auth.uid == resource.data.workerUid
+          && resource.data.workerConfirmation == null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workerConfirmation'])
+          && validAcceptance(request.resource.data.workerConfirmation))
+        || (request.auth.uid != resource.data.workerUid
+          && request.auth.uid == resource.data.hirerUid
+          && resource.data.hirerConfirmation == null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hirerConfirmation'])
+          && validAcceptance(request.resource.data.hirerConfirmation))
+      );
+      allow update: if signedIn() && request.auth.uid != resource.data.workerUid
+        && resource.data.hirerUid == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hirerUid'])
+        && request.resource.data.hirerUid == request.auth.uid
+        && invite().claimedUid == '' && invite().expiresAt > request.time
+        && inviteAfter().claimedUid == request.auth.uid
+        && inviteAfter().claimedPhone == resource.data.hirerPhone;
+      allow delete: if false;
+      match /entries/{entryId} {
+        function parent() { return get(/databases/$(database)/documents/bolkararAgreements/$(agreementId)).data; }
+        allow read: if participant(parent());
+        allow create: if participant(parent())
+          && request.resource.data.keys().hasAll(['kind','quantity','date','note','authorUid','recordedAt'])
+          && request.resource.data.keys().hasOnly(['kind','quantity','date','note','authorUid','recordedAt'])
+          && request.resource.data.kind in ['work','advance','payment']
+          && request.resource.data.quantity is number && request.resource.data.quantity > 0 && request.resource.data.quantity <= 100000
+          && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && (request.resource.data.kind != 'work' || (request.resource.data.quantity <= 1 && entryId == 'work-' + request.resource.data.date))
+          && bounded(request.resource.data.note,300)
+          && request.resource.data.authorUid == request.auth.uid && request.resource.data.recordedAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+    match /bolkararInvitations/{token} {
+      function agreement() { return getAfter(/databases/$(database)/documents/bolkararAgreements/$(request.resource.data.agreementId)).data; }
+      // The random token is a bearer secret. Listing or searching invitations is prohibited.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && token.matches('^[a-f0-9]{64}$')
+        && request.resource.data.keys().hasAll(['agreementId','workerUid','createdAt','expiresAt','claimedUid','claimedPhone','claimedAt'])
+        && request.resource.data.keys().hasOnly(['agreementId','workerUid','createdAt','expiresAt','claimedUid','claimedPhone','claimedAt'])
+        && request.resource.data.workerUid == request.auth.uid
+        && bounded(request.resource.data.agreementId,80)
+        && agreement().workerUid == request.auth.uid && agreement().invitationToken == token
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(8, 'd')
+        && request.resource.data.claimedUid == '' && request.resource.data.claimedPhone == '' && request.resource.data.claimedAt == null;
+      allow update: if signedIn() && request.auth.uid != resource.data.workerUid
+        && resource.data.claimedUid == '' && resource.data.expiresAt > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedUid','claimedPhone','claimedAt'])
+        && request.resource.data.claimedUid == request.auth.uid
+        && request.resource.data.claimedPhone == agreement().hirerPhone
+        && request.resource.data.claimedAt == request.time
+        && agreement().hirerUid == request.auth.uid;
+      allow delete: if false;
+    }
+    // Preserve the existing project's deny-all policy for every other collection.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

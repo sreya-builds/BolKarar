@@ -1,0 +1,56 @@
+{
+  "name": "bolkarar",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "scripts": {
+    "dev": "vinext dev",
+    "build": "vinext build",
+    "start": "vinext start",
+    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build:firebase": "vite build --config vite.firebase.config.ts && node scripts/build-privacy.mjs",
+    "preview:firebase": "vite preview --config vite.firebase.config.ts",
+    "deploy:firebase": "npm run build:firebase && firebase deploy --only hosting --project codrcrew",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-bolkarar --config firebase.emulators.json \"vitest run --config vitest.rules.config.ts\""
+  },
+  "dependencies": {
+    "firebase": "^13.4.0",
+    "lucide-react": "^1.82.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.70.2",
+    "@cloudflare/workers-types": "^5.20261127.1",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@openai/sites-vite-plugin": "^0.1.0 || ^0.2.0",
+    "@tailwindcss/postcss": "4.2.1",
+    "@types/node": "22.19.19",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.0.2",
+    "@vitejs/plugin-rsc": "^0.5.39",
+    "eslint": "9.39.4",
+    "eslint-config-next": "^16.4.6",
+    "prettier": "^3.8.2",
+    "react-server-dom-webpack": "^19.3.1",
+    "tailwindcss": "4.2.1",
+    "typescript": "5.9.3",
+    "vinext": "^1.4.7",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.169.0"
+  },
+  "type": "module",
+  "license": "MIT",
+  "overrides": {
+    "@grpc/grpc-js": "^1.13.6",
+    "fflate": "^0.7.5"
+  }
+}
